@@ -10,8 +10,8 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Fuel Log</title>
 <style>
-:root{--bg:#f4f6f2;--card:#fff;--ink:#17231c;--mut:#5d6b63;--acc:#2f7d5b;--acc2:#e6f2ec;--warn:#b45309;--bad:#b42318;--line:#dfe5df;--bar:#e5ebe6}
-@media (prefers-color-scheme:dark){:root{--bg:#101712;--card:#18221c;--ink:#e8f1ec;--mut:#9fb2a6;--acc:#5fbf93;--acc2:#1f3328;--warn:#f0a050;--bad:#ff8a7a;--line:#2a3830;--bar:#263630}}
+:root{--bg:#f4f6f2;--card:#fff;--ink:#17231c;--mut:#5d6b63;--acc:#2f7d5b;--acc2:#e6f2ec;--warn:#b45309;--bad:#b42318;--line:#dfe5df;--bar:#e5ebe6;--onacc:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#101712;--card:#18221c;--ink:#e8f1ec;--mut:#9fb2a6;--acc:#5fbf93;--acc2:#1f3328;--warn:#f0a050;--bad:#ff8a7a;--line:#2a3830;--bar:#263630;--onacc:#0b1410}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
 header.top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 12px) 16px 8px}
@@ -22,7 +22,7 @@ main{padding:4px 14px 120px;max-width:640px;margin:0 auto}
 .sub,.hint{color:var(--mut);font-size:13px}
 .warnTxt{color:var(--warn)}
 button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 12px;cursor:pointer}
-button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 button.ghost{background:transparent;border-color:transparent}
 button.link{border:0;background:none;color:var(--acc);padding:4px 0}
 button.on{background:var(--acc2);border-color:var(--acc)}
@@ -52,7 +52,7 @@ label.chk{display:flex;align-items:center;color:var(--ink);font-size:15px}
 .kv span{color:var(--mut)}
 .chart{display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:8px}
 .chart div{flex:1;background:var(--acc);border-radius:4px 4px 0 0;min-height:2px}
-.fab{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 84px);width:58px;height:58px;border-radius:29px;font-size:30px;background:var(--acc);color:#fff;border:0;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:6}
+.fab{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 84px);width:58px;height:58px;border-radius:29px;font-size:30px;background:var(--acc);border:0;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:6;color:var(--onacc)}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(env(safe-area-inset-bottom) + 6px);z-index:5}
 nav.tabs button{flex:1;border:0;background:none;font-size:12px;color:var(--mut);padding:6px 0;line-height:1.2}
 nav.tabs button.on{color:var(--acc);font-weight:600}
@@ -95,25 +95,48 @@ const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
 const MEALS=['Breakfast','Lunch','Dinner','Snack'];
 const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const GOALS={
-  lose:{label:'Lose weight',adj:-500,pro:0.9,note:'About 1 lb a week: 500 kcal under your maintenance, with more protein.'},
-  build:{label:'Build muscle',adj:300,pro:0.8,note:'Small surplus of 300 kcal over maintenance for muscle gain.'},
-  maintain:{label:'Maintain',adj:0,pro:0.7,note:'Eat to match your activity level.'}
+  recomp:{label:'Lose weight & build muscle',pro:1.0,desc:'Small-to-moderate deficit with high protein',note:'Deficit of 250 or 500 kcal a day (you choose the pace below). Protein at 1.0 g per lb to keep muscle while you lose fat.'},
+  bulk:{label:'Gain weight & build muscle',pro:0.8,desc:'Steady surplus for muscle gain',note:'Surplus of 250 or 500 kcal a day (you choose the pace below). Protein at 0.8 g per lb. A smaller surplus means less fat gain.'},
+  longevity:{label:'Train for longevity',pro:0.7,desc:'Maintenance calories, plus fiber, protein and weekly movement',note:'Eat to maintain your weight. Tracks fiber (25 g women, 38 g men), a protein floor of 0.7 g per lb, 150 minutes of movement a week, and sodium.'}
 };
+const GOAL_ALIAS={lose:'recomp',build:'bulk',maintain:'longevity'};
 const ACT=[[1.2,'Mostly sitting'],[1.375,'Light (1–3 days a week)'],[1.55,'Moderate (3–5 days a week)'],[1.725,'Very active (6–7 days a week)']];
 const MET={'Walking (3.5 mph)':3.5,'Weight training':5,'Elliptical':5,'Cycling (moderate)':7.5,'Jogging':7,'Running (6 mph)':9.8,'Swimming (laps)':6,'Yoga':2.5,'Dance':5};
 const SUMK=['cal','p','c','f','fib','sug','na','chol','iron','calc','vitd'];
 const CORE=['cal','p','c','f','fib','sug','na','chol'];
-const DEF=()=>({v:2,profile:{sex:'',age:null,ft:null,inch:null,lb:null,activity:null,goal:'maintain',proteinPerLb:0.7,sodiumMax:2300,floor:1200,hideNumbers:false,goalLb:null,useLift:true,study:{on:false,from:'',to:''}},
-  entries:[],weights:[],favs:[],templates:[],recipes:[],lift:{train:[],rest:[]},tab:'today',day:todayISO()});
+const DEF=()=>({v:2,profile:{sex:'',age:null,ft:null,inch:null,lb:null,activity:null,goal:'longevity',pace:250,proteinPerLb:0.7,sodiumMax:2300,floor:1200,hideNumbers:false,goalLb:null,useLift:true,theme:'auto',study:{on:false,from:'',to:''}},
+  entries:[],weights:[],favs:[],templates:[],recipes:[],moves:[],lift:{train:[],rest:[]},tab:'today',day:todayISO()});
 const DRI=(p=S.profile)=>({iron:p.sex==='m'?8:18,calc:1000,vitd:15});
 const profileReady=(p=S.profile)=>!!(p.sex&&p.age&&p.ft!=null&&p.lb&&p.activity);
 const studyOn=(d=S.day)=>{const s=S.profile.study;return !!(s&&s.on&&s.from&&s.to&&d>=s.from&&d<=s.to)};
+const THEMES={
+  auto:{name:'Automatic (green, follows light or dark)',vars:null},
+  mocha:{name:'Mocha Swag',vars:{bg:'#2b1a16',card:'#3a241e',ink:'#fde8ef',mut:'#e0b8c4',acc:'#ff9cc4',acc2:'rgba(255,156,196,.15)',warn:'#e9c7a0',bad:'#ff7b7b',line:'#6a463b',bar:'#553830',onacc:'#3a1020'},meta:'#2b1a16'},
+  sweetpea:{name:'Sweet Pea',vars:{bg:'#fde9f0',card:'#fff6f9',ink:'#5a3442',mut:'#8f6274',acc:'#e8559a',acc2:'rgba(232,85,154,.12)',warn:'#e9a93a',bad:'#d9434f',line:'#f2c6d6',bar:'#f9dbe6',onacc:'#ffffff'},meta:'#e8559a'}
+};
+function applyTheme(){
+  const t=THEMES[S.profile.theme]||THEMES.auto, root=document.documentElement.style;
+  const keys=['bg','card','ink','mut','acc','acc2','warn','bad','line','bar','onacc'];
+  if(!t.vars){keys.forEach(k=>root.removeProperty('--'+k));document.querySelector('meta[name=theme-color]').content='#2f7d5b';return}
+  keys.forEach(k=>root.setProperty('--'+k,t.vars[k]));
+  document.querySelector('meta[name=theme-color]').content=t.meta;
+}
+const normGoal=g=>GOALS[g]?g:(GOAL_ALIAS[g]||null);
+const goalAdj=p=>p.goal==='recomp'?-(+p.pace||250):p.goal==='bulk'?(+p.pace||250):0;
+const proteinPerLbFor=p=>p.goal==='longevity'?Math.max(p.proteinPerLb||0.7,0.7):(p.proteinPerLb||GOALS[p.goal].pro);
+const fixState=o=>{
+  o.profile.goal=normGoal(o.profile.goal)||'longevity';
+  o.profile.pace=[250,500].includes(+o.profile.pace)?+o.profile.pace:250;
+  o.moves=Array.isArray(o.moves)?o.moves:[];
+  if(!THEMES[o.profile.theme])o.profile.theme='auto';
+  return o;
+};
 
 function load(){
   try{
     const raw=JSON.parse(localStorage.getItem(KEY)||'null');const d=DEF();
     if(!raw)return d;
-    return {...d,...raw,day:todayISO(),profile:{...d.profile,...(raw.profile||{}),study:{...d.profile.study,...((raw.profile||{}).study||{})}},lift:{...d.lift,...(raw.lift||{})}};
+    return fixState({...d,...raw,day:todayISO(),profile:{...d.profile,...(raw.profile||{}),study:{...d.profile.study,...((raw.profile||{}).study||{})}},lift:{...d.lift,...(raw.lift||{})}});
   }catch(e){return DEF()}
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -133,12 +156,12 @@ function dayPlan(d){
   const restMult=Math.max(1.2,+(p.activity-0.175).toFixed(3));
   const mult=(p.useLift&&isR&&!isT)?restMult:p.activity;
   const tdee=Math.round(m.bmr*mult);
-  let target=Math.round(tdee+GOALS[p.goal].adj), warn=null;
+  let target=Math.round(tdee+goalAdj(p)), warn=null;
   if(target<p.floor){target=p.floor;warn=`Your target is raised to the ${p.floor} kcal safety floor. Talk to a doctor or dietitian before eating lower.`}
-  const pro=Math.round(p.proteinPerLb*p.lb);
+  const pro=Math.round(proteinPerLbFor(p)*p.lb);
   const fat=Math.round(target*0.27/9);
   const carb=Math.max(0,Math.round((target-pro*4-fat*9)/4));
-  return {ready:true,tdee,target,pro,fat,carb,sodium:p.sodiumMax,warn,tag:isT?'Training day (Lift Log)':isR?'Rest day (Lift Log)':''};
+  return {ready:true,fiber:p.sex==='m'?38:25,tdee,target,pro,fat,carb,sodium:p.sodiumMax,warn,tag:isT?'Training day (Lift Log)':isR?'Rest day (Lift Log)':''};
 }
 function totals(d){
   const t=Object.fromEntries(SUMK.map(k=>[k,0]));
@@ -421,7 +444,7 @@ async function importProfile(file){
     const v=k=>(j[k]===null||j[k]===undefined||j[k]==='')?null:j[k];
     const sex=['f','m'].includes(v('sex'))?v('sex'):'';
     const act=ACT.some(a=>a[0]===Number(v('activity')))?Number(v('activity')):null;
-    const goal=GOALS[v('goal')]?v('goal'):S.profile.goal;
+    const goal=normGoal(v('goal'))||S.profile.goal;
     S.profile={...S.profile,sex,age:v('age')==null?null:Number(v('age')),ft:v('heightFt')==null?null:Number(v('heightFt')),
       inch:v('heightIn')==null?null:Number(v('heightIn')),lb:v('weightLb')==null?null:Number(v('weightLb')),activity:act,goal,
       goalLb:v('goalLb')==null?null:Number(v('goalLb')),proteinPerLb:GOALS[goal].pro};
@@ -486,9 +509,9 @@ function saveProfile(){
   const p=S.profile, raw=id=>$('#'+id).value, n=id=>raw(id)===''?null:num(raw(id));
   p.sex=raw('p_sex')||''; p.age=n('p_age'); p.activity=raw('p_act')?+raw('p_act'):null;
   p.ft=n('p_ft'); p.inch=n('p_in'); p.lb=n('p_lb');
-  p.goal=raw('p_goal'); p.proteinPerLb=n('p_pro')??GOALS[p.goal].pro; p.sodiumMax=n('p_na')??2300;
+  p.goal=raw('p_goal'); p.pace=+raw('p_pace')||250; p.proteinPerLb=n('p_pro')??GOALS[p.goal].pro; p.sodiumMax=n('p_na')??2300;
   p.floor=n('p_floor')??1200; p.goalLb=n('p_glb');
-  p.useLift=$('#p_lift').checked; p.hideNumbers=$('#p_hide').checked;
+  p.useLift=$('#p_lift').checked; p.hideNumbers=$('#p_hide').checked; p.theme=THEMES[raw('p_theme')]?raw('p_theme'):'auto';
   p.study={on:$('#s_on').checked,from:$('#s_from').value,to:$('#s_to').value};
   toast(profileReady()?'Settings saved':'Saved. Add sex, age, height, weight and activity to see targets.');
 }
@@ -527,12 +550,20 @@ function bar(label,val,goal,hide){
   return `<div class="mrow"><div class="dh"><span>${label}</span><small class="${over?'warnTxt':'sub'}">${status}</small></div><div class="bar ${over?'warn':''}"><i style="width:${Math.min(100,pct)}%"></i></div></div>`;
 }
 function setupCard(){return `<div class="card"><h2>Set up your profile</h2><p class="sub">Your targets need your details. Upload your profile file in Settings, or type them in there.</p><button class="pri" data-act="tab" data-v="settings">Open Settings</button></div>`}
+function moveCard(hide){
+  const cut=addDays(todayISO(),-6);
+  const wk=S.moves.filter(m=>m.date>=cut&&m.date<=todayISO()).reduce((s,m)=>s+m.min,0);
+  return `<div class="card"><h2>Movement this week</h2>${bar('Minutes (goal 150)',wk,150,hide)}
+    <div class="row"><input id="mvIn" type="number" inputmode="numeric" placeholder="minutes today" style="max-width:160px"><button class="pri" data-act="mv-add">Add minutes</button></div>
+    <p class="sub">Any moderate activity counts: walking, lifting, cycling, sport. Log it here for the day you did it.</p></div>`;
+}
 function viewToday(){
   const d=S.day, pl=dayPlan(d), t=totals(d), hide=S.profile.hideNumbers, isToday=d===todayISO(), study=studyOn(d);
   const list=S.entries.filter(e=>e.date===d);
   let h=`<div class="card"><div class="dh"><button class="ghost" data-act="day" data-v="-1" aria-label="Previous day">‹</button>
     <div style="text-align:center"><b>${fmtDay(d)}${isToday?' · today':''}</b><div class="sub">${study?'Study week':pl.tag||(isToday?'Not marked as training or rest':'')}</div></div>
     <button class="ghost" data-act="day" data-v="1" aria-label="Next day">›</button></div>
+    <div class="sub" style="text-align:center;margin-top:6px">${esc(GOALS[S.profile.goal].label)}: ${esc(GOALS[S.profile.goal].desc)}</div>
     ${isToday?'':'<div style="text-align:center"><button class="link" data-act="today">Back to today</button></div>'}</div>`;
   if(study){
     const mealsLogged=MEALS.slice(0,3).filter(m=>list.some(e=>e.meal===m)).length;
@@ -544,12 +575,13 @@ function viewToday(){
     if(pl.ready){
       const dri=DRI();
       h+=`<div class="card"><h2>Progress</h2>
-        ${bar('Calories',t.cal,pl.target,hide)}${bar('Protein (g)',t.p,pl.pro,hide)}${bar('Carbs (g)',t.c,pl.carb,hide)}${bar('Fat (g)',t.f,pl.fat,hide)}${bar('Sodium (mg)',t.na,pl.sodium,hide)}
+        ${bar('Calories',t.cal,pl.target,hide)}${bar('Protein (g)',t.p,pl.pro,hide)}${bar('Carbs (g)',t.c,pl.carb,hide)}${bar('Fat (g)',t.f,pl.fat,hide)}${bar('Sodium (mg)',t.na,pl.sodium,hide)}${S.profile.goal==='longevity'?bar('Fiber (g)',t.fib,pl.fiber,hide):''}
         <p class="hint" style="margin:10px 0 2px">Vitamins and minerals (daily reference amounts)</p>
         ${bar('Iron (mg)',t.iron,dri.iron,hide)}${bar('Calcium (mg)',t.calc,dri.calc,hide)}${bar('Vitamin D (mcg)',t.vitd,dri.vitd,hide)}
         <div class="sub">${hide?'':`Target ${pl.target} kcal · maintenance ${pl.tdee} kcal`}</div></div>`;
     }
   }
+  if(S.profile.goal==='longevity')h+=moveCard(hide);
   h+=`<div class="card"><h2>Meals</h2>`;
   if(!list.length)h+=`<p class="sub">Nothing logged yet. Tap + to add a meal from a screenshot, barcode, pasted text, or by hand.</p>`;
   MEALS.forEach(m=>{
@@ -633,6 +665,8 @@ function viewSettings(){
   <div class="card"><h2>Goal</h2>
     <label>Goal${sel('p_goal',Object.entries(GOALS).map(([k,g])=>[k,g.label]),p.goal,'data-chg="goal"')}</label>
     <p class="sub" id="goalNote">${GOALS[p.goal].note}</p>
+    <div id="paceBox" ${p.goal==='longevity'?'hidden':''}><label>Pace (lose or gain)${sel('p_pace',[[250,'250 kcal a day: gentler, about 0.5 lb a week'],[500,'500 kcal a day: faster, about 1 lb a week']],p.pace)}</label>
+    <p class="sub">Both work. Start with 250 if you're unsure, and move to 500 only if progress stalls.</p></div>
     <div class="grid2"><label>Protein (g per lb)<input id="p_pro" type="number" step="0.05" value="${p.proteinPerLb}"></label><label>Sodium limit (mg)<input id="p_na" type="number" value="${p.sodiumMax}"></label></div>
     <div class="grid2"><label>Calorie safety floor<input id="p_floor" type="number" value="${p.floor}"></label><label>Goal weight (lb)<input id="p_glb" type="number" step="0.1" value="${p.goalLb??''}"></label></div>
     <label class="chk"><input type="checkbox" id="p_lift" ${p.useLift?'checked':''}> Use Lift Log days for training and rest targets</label>
@@ -642,6 +676,9 @@ function viewSettings(){
     <label class="chk"><input type="checkbox" id="s_on" ${st.on?'checked':''}> Study week is on</label>
     <div class="grid2"><label>From<input id="s_from" type="date" value="${st.from||''}"></label><label>To<input id="s_to" type="date" value="${st.to||''}"></label></div>
     <button class="pri" data-act="saveprof" style="margin-top:8px">Save settings</button></div>
+  <div class="card"><h2>Look</h2>
+    <label>Theme${sel('p_theme',Object.entries(THEMES).map(([k,t])=>[k,t.name]),p.theme||'auto','data-chg="theme"')}</label>
+    <p class="sub">Your choice is saved on this device.</p></div>
   <div class="card"><h2>Your profile file</h2>
     <p class="sub">Your details live in a file on your device, not in the app's code. Upload it here, and keep a copy somewhere safe.</p>
     <label>Upload profile file (.json)<input type="file" accept="application/json,.json" data-chg="profile"></label>
@@ -666,6 +703,7 @@ function render(){
   $('#ttl').textContent=titles[S.tab]||'Today';
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.tab));
   $('#hideBtn').textContent=S.profile.hideNumbers?'🙈':'👁';
+  applyTheme();
   $('#fab').hidden=S.tab!=='today';
   const view={today:viewToday,trends:viewTrends,calc:viewCalc,settings:viewSettings}[S.tab]||viewToday;
   $('#app').innerHTML=view();
@@ -707,6 +745,7 @@ function act(a,el){
     case 'exp-profile': exportProfile(false); return;
     case 'exp-template': exportProfile(true); return;
     case 'ics': icsReminders(); return;
+    case 'mv-add': { const mv=num($('#mvIn')?.value); if(mv>0)S.moves.push({date:S.day,min:mv}); else toast('Enter minutes first'); break }
     case 'erase': eraseAll(); break;
   }
   render();
@@ -714,10 +753,11 @@ function act(a,el){
 function chg(k,el){
   if(k==='ocr'){handleOCR(el.files[0]);return}
   if(k==='barcodeFile'){barcodeFile(el.files[0]);return}
-  if(k==='goal'){$('#p_pro').value=GOALS[el.value].pro;$('#goalNote').textContent=GOALS[el.value].note;return}
+  if(k==='goal'){$('#p_pro').value=GOALS[el.value].pro;$('#goalNote').textContent=GOALS[el.value].note;$('#paceBox').hidden=el.value==='longevity';return}
   if(k==='lift'){importLift(el.files[0]).then(render);return}
   if(k==='backup'){importBackup(el.files[0]).then(render);return}
   if(k==='profile'){importProfile(el.files[0]).then(render);return}
+  if(k==='theme'){S.profile.theme=el.value;applyTheme();save();return}
 }
 let tt;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)}
